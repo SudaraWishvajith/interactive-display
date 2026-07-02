@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Ripple Activation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #020507;
+      font-family: 'Inter', sans-serif;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    /* ═══════════════════════════════
+       FLOATING COLOR PANEL
+    ═══════════════════════════════ */
+    #cp-fab {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 2000;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 0 0 rgba(56, 189, 248, .5), 0 6px 24px rgba(0, 0, 0, .5);
+      transition: transform .2s, box-shadow .2s;
+    }
+
+    #cp-fab:hover {
+      transform: scale(1.12);
+      box-shadow: 0 0 0 6px rgba(56, 189, 248, .2), 0 8px 32px rgba(0, 0, 0, .6);
+    }
+
+    #cp-fab.active {
+      box-shadow: 0 0 0 4px rgba(129, 140, 248, .4), 0 6px 24px rgba(0, 0, 0, .5);
+    }
+
+    #cp-panel {
+      position: fixed;
+      bottom: 78px;
+      right: 22px;
+      z-index: 1999;
+      width: 300px;
+      max-height: calc(100vh - 110px);
+      display: flex;
+      flex-direction: column;
+      background: rgba(8, 11, 18, 0.96);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, .09);
+      border-radius: 20px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, .75), 0 0 0 1px rgba(255, 255, 255, .04);
+      overflow: hidden;
+      transform-origin: bottom right;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+
+    #cp-panel.hidden {
+      opacity: 0;
+      transform: scale(.9) translateY(8px);
+      pointer-events: none;
+    }
+
+    /* header */
+    .cph {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 18px 13px;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+      flex-shrink: 0;
+    }
+
+    .cph-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, .45);
+    }
+
+    .cph-btns {
+      display: flex;
+      gap: 6px;
+    }
+
+    .cph-btn {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, .1);
+      background: rgba(255, 255, 255, .06);
+      color: rgba(255, 255, 255, .45);
+      cursor: pointer;
+      transition: all .15s;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .cph-btn:hover {
+      background: rgba(255, 255, 255, .12);
+      color: #fff;
+    }
+
+    .cph-btn.export-btn {
+      border-color: rgba(56, 189, 248, .35);
+      color: #38bdf8;
+      background: rgba(56, 189, 248, .1);
+    }
+
+    .cph-btn.export-btn:hover {
+      background: rgba(56, 189, 248, .22);
+    }
+
+    .cph-btn.export-btn.ok {
+      border-color: rgba(52, 211, 153, .35);
+      color: #34d399;
+      background: rgba(52, 211, 153, .1);
+    }
+
+    /* scrollable list */
+    .cp-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, .1) transparent;
+    }
+
+    .cp-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .cp-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, .1);
+      border-radius: 2px;
+    }
+
+    /* section label */
+    .cp-sec {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, .22);
+      padding: 12px 18px 5px;
+    }
+
+    /* individual color row — ALWAYS VISIBLE picker */
+    .cp-item {
+      padding: 10px 18px 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, .04);
+      transition: background .12s;
+    }
+
+    .cp-item:hover {
+      background: rgba(255, 255, 255, .03);
+    }
+
+    .cp-item-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 9px;
+    }
+
+    /* large color swatch that IS the native picker trigger */
+    .cp-color-wrap {
+      position: relative;
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+    }
+
+    .cp-swatch-preview {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, .15);
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      transition: box-shadow .15s;
+    }
+
+    .cp-swatch-preview::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, .18) 0%, transparent 55%);
+    }
+
+    .cp-native {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      border: none;
+      padding: 0;
+    }
+
+    .cp-color-wrap:hover .cp-swatch-preview {
+      box-shadow: 0 0 0 2.5px #38bdf8;
+    }
+
+    .cp-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .cp-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, .82);
+      margin-bottom: 2px;
+    }
+
+    .cp-desc {
+      font-size: 10px;
+      color: rgba(255, 255, 255, .28);
+    }
+
+    /* hex input row */
+    .cp-hex-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .cp-hash {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, .25);
+      flex-shrink: 0;
+    }
+
+    .cp-hex-input {
+      flex: 1;
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 7px;
+      color: rgba(255, 255, 255, .75);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 9px;
+      outline: none;
+      text-transform: uppercase;
+      transition: border-color .15s, color .15s;
+      letter-spacing: .04em;
+    }
+
+    .cp-hex-input:focus {
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    /* preset swatch strip */
+    .cp-swatches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 8px;
+    }
+
+    .cp-preset {
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, .1);
+      cursor: pointer;
+      transition: transform .1s, outline .1s;
+      flex-shrink: 0;
+    }
+
+    .cp-preset:hover {
+      transform: scale(1.25);
+      outline: 2px solid #38bdf8;
+    }
+
+    /* footer */
+    .cp-footer {
+      padding: 11px 18px;
+      border-top: 1px solid rgba(255, 255, 255, .07);
+      display: flex;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .cp-foot-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, .09);
+      background: rgba(255, 255, 255, .04);
+      color: rgba(255, 255, 255, .4);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .cp-foot-btn:hover {
+      background: rgba(255, 255, 255, .1);
+      color: #fff;
+      border-color: rgba(255, 255, 255, .2);
+    }
+
+    .cp-foot-btn.danger:hover {
+      background: rgba(239, 68, 68, .12);
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, .3);
+    }
+  </style>
+</head>
+
+<body>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      /* =====================================================================
+         REPLACING THE 3D OBJECT
+         ---------------------------------------------------------------------
+         1. Put your .glb file next to this HTML file (or anywhere on your
+            server) and set MODEL_URL to its path, e.g. "./mascot.glb".
+         2. Adjust MODEL_SCALE / MODEL_Y_OFFSET / MODEL_ROTATE_Y so it sits
+            centered and right-side-up on the water. Until a model loads
+            successfully, a placeholder shape is shown so you always see
+            something on screen.
+      ===================================================================== */
+      const MODEL_URL = "./tub.glb"; // <-- point this at your .glb
+      const MODEL_SCALE = 1.0;
+      const MODEL_Y_OFFSET = 0.0;
+      const MODEL_ROTATE_Y = 0.0;
+      const ROLL_RADIUS = null;
+      const ROLL_SIGN = -1;
+
+      /* =====================================================================
+         REVEAL TEXT
+      ===================================================================== */
+      const REVEAL_LINES = ["FOLLOW FOR PLUMP, HYDRATED SKIN"];
+      const REVEAL_COLOR = 0x4BA9D5;
+      const REVEAL_FEATHER = 0.9;
+      const REVEAL_FONT_SIZE = 80;
+      const REVEAL_VERTICAL_STRETCH = 1.8;
+
+      /* =====================================================================
+         DRIVING THE POSITION FROM YOUR RED-CARPET TRACKING SYSTEM
+         Call: window.setWalkerX(normalizedX)  where -1=left edge, 1=right.
+         Also accepts postMessage({ type:"walkerX", value:0.4 }).
+         Mouse/touch drives it too for testing.
+      ===================================================================== */
+
+      // ---------- renderer / scene ----------
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      document.body.appendChild(renderer.domElement);
+
+      const scene = new THREE.Scene();
+
+      // ---------- basin dimensions ----------
+      const BASIN_W = 8.4;
+      const BASIN_D = 4.2;
+      const BOUND_X = BASIN_W / 2 - 0.5;
+
+      // ---------- camera ----------
+      const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+      camera.position.set(0, 10, 0.0001);
+      camera.up.set(0, 0, -1);
+      camera.lookAt(0, 0, 0);
+
+      function fitCameraToBasin() {
+        const margin = 0.7;
+        const halfW = BASIN_W / 2 + margin;
+        const halfD = BASIN_D / 2 + margin;
+        const aspect = window.innerWidth / window.innerHeight;
+        let vh, vw;
+        if (aspect >= halfW / halfD) { vh = halfD; vw = halfD * aspect; }
+        else { vw = halfW; vh = halfW / aspect; }
+        camera.left = -vw; camera.right = vw;
+        camera.top = vh; camera.bottom = -vh;
+        camera.updateProjectionMatrix();
+      }
+      fitCameraToBasin();
+
+      // ---------- lighting (kept as named refs for live editing) ----------
+      const hemi = new THREE.HemisphereLight(0x408aa0, 0x040a0d, 0.6);
+      scene.add(hemi);
+      const moon = new THREE.DirectionalLight(0xa8d5dc, 1.15);
+      moon.position.set(-3, 8, -2);
+      scene.add(moon);
+      const rimPt = new THREE.PointLight(0xd9b878, 0.5, 12, 2);
+      rimPt.position.set(2, 3, 3);
+      scene.add(rimPt);
+
+      // ---------- rectangle rim ----------
+      function basinRimCurve(w, d, r) {
+        const hw = w / 2, hd = d / 2;
+        const pts = [
+          new THREE.Vector3(-hw + r, 0.05, -hd), new THREE.Vector3(hw - r, 0.05, -hd),
+          new THREE.Vector3(hw, 0.05, -hd + r), new THREE.Vector3(hw, 0.05, hd - r),
+          new THREE.Vector3(hw - r, 0.05, hd), new THREE.Vector3(-hw + r, 0.05, hd),
+          new THREE.Vector3(-hw, 0.05, hd - r), new THREE.Vector3(-hw, 0.05, -hd + r),
+        ];
+        return new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.02);
+      }
+      const rimCurve = basinRimCurve(BASIN_W, BASIN_D, 0.0);
+      function makeRimTube(radius, color, opacity) {
+        const geo = new THREE.TubeGeometry(rimCurve, 200, radius, 10, true);
+        const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity });
+        return new THREE.Mesh(geo, mat);
+      }
+      const rimGroup = new THREE.Group();
+      rimGroup.add(makeRimTube(0.014, 0xd9b878, 0.9));
+      rimGroup.add(makeRimTube(0.045, 0xd9b878, 0.1));
+      scene.add(rimGroup);
+
+      // ---------- water shader ----------
+      const MAX_RIPPLES = 24;
+      const rippleOrigin = [];
+      for (let i = 0; i < MAX_RIPPLES; i++) rippleOrigin.push(new THREE.Vector2(0, 0));
+      const rippleStart = new Float32Array(MAX_RIPPLES).fill(-1000);
+      const rippleAmp = new Float32Array(MAX_RIPPLES).fill(0);
+      let rippleCursor = 0;
+      function spawnRipple(x, z, amp, t) {
+        rippleOrigin[rippleCursor].set(x, z);
+        rippleStart[rippleCursor] = t;
+        rippleAmp[rippleCursor] = amp;
+        rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
+      }
+
+      const waterUniforms = {
+        uTime: { value: 0 },
+        uRippleOrigin: { value: rippleOrigin },
+        uRippleStart: { value: rippleStart },
+        uRippleAmp: { value: rippleAmp },
+        uColorDeep: { value: new THREE.Color(0xa9e2f9) },
+        uColorShallow: { value: new THREE.Color(0x589cad) },
+        uGlow: { value: new THREE.Color(0x8fe3f0) },
+        uLightDir: { value: new THREE.Vector3(-3, 8, -2).normalize() },
+        uCameraPos: { value: camera.position.clone() },
+      };
+
+      const waterVert = `
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        varying float vHeight;
+        uniform float uTime;
+        uniform vec2 uRippleOrigin[${MAX_RIPPLES}];
+        uniform float uRippleStart[${MAX_RIPPLES}];
+        uniform float uRippleAmp[${MAX_RIPPLES}];
+
+        float rippleHeight(vec2 p){
+          float h = 0.0;
+          for (int i = 0; i < ${MAX_RIPPLES}; i++){
+            float t = uTime - uRippleStart[i];
+            if (t > 0.0 && t < 4.2){
+              float d = distance(p, uRippleOrigin[i]);
+              float speed = 2.5; float freq = 6.5;
+              float front = t * speed; float ring = 0.85;
+              float env = smoothstep(front - ring, front, d) * (1.0 - smoothstep(front, front + ring, d));
+              float decay = exp(-t * 0.85);
+              h += sin(d * freq - t * speed * freq) * env * decay * uRippleAmp[i];
+            }
+          }
+          h += sin(p.x * 0.55 + uTime * 0.55) * 0.007 + sin(p.y * 0.75 - uTime * 0.35) * 0.005;
+          return h;
+        }
+
+        void main(){
+          vec3 pos = position;
+          float h = rippleHeight(pos.xy);
+          pos.z = h;
+          float eps = 0.12;
+          float hx = rippleHeight(pos.xy + vec2(eps, 0.0));
+          float hy = rippleHeight(pos.xy + vec2(0.0, eps));
+          vec3 tangentX = vec3(eps, 0.0, hx - h);
+          vec3 tangentY = vec3(0.0, eps, hy - h);
+          vec3 n = normalize(cross(tangentX, tangentY));
+          vNormal = normalize(normalMatrix * n);
+          vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+          vWorldPos = worldPos.xyz;
+          vHeight = h;
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `;
+
+      const waterFrag = `
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        varying float vHeight;
+        uniform vec3 uColorDeep;
+        uniform vec3 uColorShallow;
+        uniform vec3 uGlow;
+        uniform vec3 uLightDir;
+        uniform vec3 uCameraPos;
+
+        void main(){
+          vec3 N = normalize(vNormal);
+          vec3 V = normalize(uCameraPos - vWorldPos);
+          vec3 L = normalize(uLightDir);
+          float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+          float diff = max(dot(N, L), 0.0);
+          vec3 H = normalize(L + V);
+          float spec = pow(max(dot(N, H), 0.0), 70.0);
+          vec3 base = mix(uColorDeep, uColorShallow, clamp(vHeight * 7.0 + 0.45, 0.0, 1.0));
+          vec3 color = base + diff * 0.22 * uColorShallow;
+          color += spec * vec3(1.0) * 0.85;
+          color += fresnel * uGlow * 0.55;
+          color += smoothstep(0.018, 0.07, abs(vHeight)) * uGlow * 0.5;
+          gl_FragColor = vec4(color, 0.95);
+        }
+      `;
+
+      const waterGeo = new THREE.PlaneGeometry(BASIN_W, BASIN_D, 220, 110);
+      const waterMat = new THREE.ShaderMaterial({
+        uniforms: waterUniforms, vertexShader: waterVert, fragmentShader: waterFrag,
+        transparent: true, side: THREE.DoubleSide,
+      });
+      const water = new THREE.Mesh(waterGeo, waterMat);
+      water.rotation.x = -Math.PI / 2;
+      scene.add(water);
+
+      // ---------- reveal text ----------
+      const revealCanvas = document.createElement('canvas');
+      revealCanvas.width = 2048; revealCanvas.height = 1024;
+      const rctx = revealCanvas.getContext('2d');
+      function drawRevealText() {
+        rctx.setTransform(1, 0, 0, 1, 0, 0);
+        rctx.clearRect(0, 0, revealCanvas.width, revealCanvas.height);
+        rctx.textAlign = 'center'; rctx.textBaseline = 'middle'; rctx.fillStyle = '#ffffff';
+        let fontSize = REVEAL_FONT_SIZE;
+        rctx.font = `900 ${fontSize}px "Montserrat", Arial, sans-serif`;
+        const maxWidth = revealCanvas.width * 0.9;
+        let widest = 0;
+        REVEAL_LINES.forEach(line => { widest = Math.max(widest, rctx.measureText(line).width); });
+        if (widest > maxWidth) {
+          fontSize = Math.floor(fontSize * (maxWidth / widest));
+          rctx.font = `700 ${fontSize}px "Montserrat", Arial, sans-serif`;
+        }
+        try { rctx.letterSpacing = '1px'; } catch (e) { }
+        const lineHeight = fontSize * 1.25 * REVEAL_VERTICAL_STRETCH;
+        const startY = revealCanvas.height / 2 - (lineHeight * (REVEAL_LINES.length - 1)) / 2;
+        REVEAL_LINES.forEach((line, i) => {
+          const y = startY + i * lineHeight;
+          rctx.save();
+          rctx.translate(revealCanvas.width / 2, y);
+          rctx.scale(1, REVEAL_VERTICAL_STRETCH);
+          rctx.fillText(line, 0, 0);
+          rctx.restore();
+        });
+      }
+      drawRevealText();
+      const revealTexture = new THREE.CanvasTexture(revealCanvas);
+      revealTexture.anisotropy = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+      revealTexture.needsUpdate = true;
+
+      const revealUniforms = {
+        uTex: { value: revealTexture },
+        uRevealX: { value: BOUND_X + 1.0 },
+        uFeather: { value: REVEAL_FEATHER },
+        uGlow: { value: new THREE.Color(REVEAL_COLOR) },
+        uTime: { value: 0 },
+        uBasinW: { value: BASIN_W },
+      };
+
+      const revealVert = `
+        varying vec2 vUv;
+        void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `;
+      const revealFrag = `
+        varying vec2 vUv;
+        uniform sampler2D uTex;
+        uniform float uRevealX;
+        uniform float uFeather;
+        uniform vec3 uGlow;
+        uniform float uTime;
+        uniform float uBasinW;
+        void main(){
+          float worldX = (vUv.x - 0.5) * uBasinW;
+          float wipe = smoothstep(uRevealX - uFeather, uRevealX, worldX);
+          vec4 tex = texture2D(uTex, vUv);
+          float shimmer = 1.0;
+          vec3 color = uGlow * shimmer;
+          float alpha = tex.a * wipe;
+          gl_FragColor = vec4(color, alpha);
+        }
+      `;
+
+      const revealGeo = new THREE.PlaneGeometry(BASIN_W, BASIN_D * 0.55, 1, 1);
+      const revealMat = new THREE.ShaderMaterial({
+        uniforms: revealUniforms, vertexShader: revealVert, fragmentShader: revealFrag,
+        transparent: true, depthWrite: false, blending: THREE.NormalBlending,
+      });
+      const revealMesh = new THREE.Mesh(revealGeo, revealMat);
+      revealMesh.rotation.x = -Math.PI / 2;
+      revealMesh.position.y = 0.035;
+      scene.add(revealMesh);
+
+      let revealMinX = BOUND_X + 1.0;
+
+      // ---------- object ----------
+      const objGroup = new THREE.Group();
+      scene.add(objGroup);
+      const placeholder = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.42, 1),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xf2f7f6, roughness: 0.2, metalness: 0.05,
+          clearcoat: 0.9, clearcoatRoughness: 0.15,
+          emissive: 0x1a3540, emissiveIntensity: 0.25,
+        })
+      );
+      objGroup.add(placeholder);
+      const markerMat = new THREE.MeshBasicMaterial({ color: 0xd9b878 });
+      const markerA = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 12), markerMat);
+      markerA.position.set(0.32, 0, 0); placeholder.add(markerA);
+      const markerB = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 12), markerMat);
+      markerB.position.set(-0.24, 0, 0); placeholder.add(markerB);
+      const objLight = new THREE.PointLight(0x8fe3f0, 0.7, 3.5, 2);
+      objLight.position.set(0, 0.6, 0); objGroup.add(objLight);
+      let objBaseY = 0.38;
+      let rollRadius = ROLL_RADIUS || 0.42;
+      const rollPivot = new THREE.Group();
+      objGroup.add(rollPivot); rollPivot.add(placeholder); objGroup.remove(placeholder);
+
+      try {
+        const loader = new THREE.GLTFLoader();
+        loader.load(MODEL_URL, (gltf) => {
+          rollPivot.remove(placeholder);
+          const model = gltf.scene;
+          model.scale.setScalar(MODEL_SCALE);
+          model.rotation.y = MODEL_ROTATE_Y;
+          const box = new THREE.Box3().setFromObject(model);
+          const size = new THREE.Vector3(); box.getSize(size);
+          const center = new THREE.Vector3(); box.getCenter(center);
+          model.position.x -= center.x;
+          model.position.z -= center.z;
+          model.position.y -= box.min.y;
+          objBaseY = MODEL_Y_OFFSET;
+          model.position.y += objBaseY;
+          if (!ROLL_RADIUS) rollRadius = Math.max(0.05, Math.max(size.x, size.z) / 2 * MODEL_SCALE);
+          rollPivot.add(model);
+        }, undefined, (err) => {
+          console.warn("Could not load MODEL_URL; showing placeholder.", err);
+        });
+      } catch (e) { console.warn("GLTFLoader unavailable; showing placeholder.", e); }
+
+      // ---------- motion ----------
+      let targetX = 0, currentX = 0, lastX = 0, lastEmit = -1000;
+      const EMIT_INTERVAL = 0.09, FOLLOW_LERP = 0.08;
+      window.setWalkerX = function (normalizedX) {
+        targetX = THREE.MathUtils.clamp(normalizedX, -1, 1) * BOUND_X;
+      };
+      window.addEventListener("message", (e) => {
+        const d = e.data;
+        if (d && d.type === "walkerX" && typeof d.value === "number") window.setWalkerX(d.value);
+      });
+      function pointerToNormalized(clientX) { return (clientX / window.innerWidth) * 2 - 1; }
+      window.addEventListener("pointermove", (e) => { window.setWalkerX(pointerToNormalized(e.clientX)); });
+      window.addEventListener("touchmove", (e) => {
+        if (e.touches && e.touches[0]) window.setWalkerX(pointerToNormalized(e.touches[0].clientX));
+      }, { passive: true });
+
+      // ---------- animation loop ----------
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+        const dt = Math.min(clock.getDelta(), 0.05);
+        currentX += (targetX - currentX) * FOLLOW_LERP;
+        const vx = (currentX - lastX) / Math.max(dt, 0.0001);
+        lastX = currentX;
+        const bob = Math.sin(t * 1.6) * 0.02;
+        objGroup.position.x = currentX;
+        objGroup.position.y = bob;
+        rollPivot.rotation.y = ROLL_SIGN * currentX / rollRadius;
+        const speed = Math.abs(vx);
+        if (speed > 0.05 && (t - lastEmit) > EMIT_INTERVAL) {
+          const amp = THREE.MathUtils.clamp(speed * 0.05, 0.02, 0.16);
+          spawnRipple(currentX, 0, amp, t);
+          lastEmit = t;
+        }
+        revealMinX = Math.min(revealMinX, currentX);
+        revealUniforms.uRevealX.value = revealMinX;
+        revealUniforms.uTime.value = t;
+        waterUniforms.uTime.value = t;
+        waterUniforms.uCameraPos.value.copy(camera.position);
+        renderer.render(scene, camera);
+      }
+      animate();
+
+      // ---------- resize ----------
+      window.addEventListener('resize', () => {
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        fitCameraToBasin();
+      });
+
+      // ── expose handles for the live color picker ──
+      window.__ripple = { waterUniforms, revealUniforms, rimGroup, hemi, moon, rimPt };
+    })();
+  </script>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       LIVE COLOR PICKER PANEL
+       Toggle: click the 🎨 button (bottom-right) or press  P
+  ════════════════════════════════════════════════════════════════ -->
+
+  <!-- FAB toggle -->
+  <button id="cp-fab" title="Scene colors (P)">🎨</button>
+
+  <!-- Panel -->
+  <div id="cp-panel" class="hidden">
+    <div class="cph">
+      <span class="cph-title">🎨 Scene Colors</span>
+      <div class="cph-btns">
+        <button class="cph-btn" id="cp-rand-btn" onclick="cpRandomize()">🎲</button>
+        <button class="cph-btn" id="cp-reset-btn" onclick="cpReset()">↺</button>
+        <button class="cph-btn export-btn" id="cp-export-btn" onclick="cpExport()">⬇ Export</button>
+      </div>
+    </div>
+    <div class="cp-scroll" id="cp-list"></div>
+    <div class="cp-footer">
+      <button class="cp-foot-btn" onclick="cpRandomize()">🎲 Randomize palette</button>
+      <button class="cp-foot-btn danger" onclick="cpReset()">↺ Reset defaults</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+
+      /* ── color definitions ── */
+      const DEFS = [
+        {
+          sec: 'Background', items: [
+            { id: 'bg', label: 'Background', desc: 'Page & canvas background', def: '020507' },
+          ]
+        },
+        {
+          sec: 'Water', items: [
+            { id: 'wDeep', label: 'Water Deep', desc: 'Dark pool base tone', def: 'a9e2f9' },
+            { id: 'wShallow', label: 'Water Shallow', desc: 'Crest highlight', def: '589cad' },
+            { id: 'wGlow', label: 'Water Glow', desc: 'Fresnel & ripple shimmer', def: '8fe3f0' },
+          ]
+        },
+        {
+          sec: 'Basin Rim', items: [
+            { id: 'rimCol', label: 'Rim Color', desc: 'Metallic rim tube', def: 'd9b878' },
+          ]
+        },
+        {
+          sec: 'Reveal Text', items: [
+            { id: 'revGlow', label: 'Text Glow', desc: 'Wipe-reveal shimmer', def: '4ba9d5' },
+          ]
+        },
+        {
+          sec: 'Lighting', items: [
+            { id: 'hemiSky', label: 'Sky Ambient', desc: 'Hemisphere sky tint', def: '408aa0' },
+            { id: 'hemiGnd', label: 'Ground Ambient', desc: 'Hemisphere ground tint', def: '040a0d' },
+            { id: 'moonCol', label: 'Moon Light', desc: 'Directional light color', def: 'a8d5dc' },
+          ]
+        },
+      ];
+
+      const PRESETS = [
+        '020507', '0a2530', '1f7f96', '8fe3f0', '9fe9f5', 'd9b878', '2c5866', 'bfe9ef',
+        'ffffff', 'e0f2fe', '7dd3fc', '38bdf8', '0ea5e9', '0369a1', '001f36', '082f49',
+        'fef9c3', 'fbbf24', 'f59e0b', 'd97706', 'ff6b6b', 'ff8e53', 'c084fc', '818cf8',
+        '4f46e5', '3730a3', 'd9f99d', '86efac', '34d399', '059669', 'fda4af', 'fb7185',
+      ];
+
+      /* ── state ── */
+      let state = {};
+
+      function load() {
+        let saved = {};
+        localStorage.removeItem('rippleColorsV3'); // Force clear saved colours
+        try { saved = JSON.parse(localStorage.getItem('rippleColorsV3') || '{}'); } catch (e) { }
+        DEFS.forEach(s => s.items.forEach(it => { state[it.id] = saved[it.id] || it.def; }));
+      }
+
+      function save() {
+        localStorage.setItem('rippleColorsV3', JSON.stringify(state));
+      }
+
+      /* ── apply one colour to the live Three.js scene ── */
+      function applyToScene(id, hex) {
+        const R = window.__ripple;
+        if (!R) return;
+        if (id === 'bg') { document.body.style.background = '#' + hex; }
+        if (id === 'wDeep') { R.waterUniforms.uColorDeep.value.set('#' + hex); }
+        if (id === 'wShallow') { R.waterUniforms.uColorShallow.value.set('#' + hex); }
+        if (id === 'wGlow') { R.waterUniforms.uGlow.value.set('#' + hex); }
+        if (id === 'rimCol') { R.rimGroup.children.forEach(m => m.material.color.set('#' + hex)); }
+        if (id === 'revGlow') { R.revealUniforms.uGlow.value.set('#' + hex); }
+        if (id === 'hemiSky') { R.hemi.color.set('#' + hex); }
+        if (id === 'hemiGnd') { R.hemi.groundColor.set('#' + hex); }
+        if (id === 'moonCol') { R.moon.color.set('#' + hex); }
+      }
+
+      /* ── set colour, sync UI, apply to scene ── */
+      function setColor(id, raw) {
+        const hex = raw.replace('#', '').toLowerCase();
+        if (!/^[0-9a-f]{6}$/.test(hex)) return;
+        state[id] = hex;
+        save();
+        applyToScene(id, hex);
+        // sync the swatch preview square
+        const prev = document.getElementById('cprev-' + id);
+        if (prev) prev.style.background = '#' + hex;
+        // sync native input
+        const nat = document.getElementById('cpnat-' + id);
+        if (nat) nat.value = '#' + hex;
+        // sync hex text input
+        const hin = document.getElementById('cphin-' + id);
+        if (hin && document.activeElement !== hin) hin.value = hex.toUpperCase();
+      }
+
+      /* ── build the panel list ── */
+      function buildList() {
+        const list = document.getElementById('cp-list');
+        list.innerHTML = '';
+
+        DEFS.forEach(sec => {
+          const secEl = document.createElement('div');
+          secEl.className = 'cp-sec';
+          secEl.textContent = sec.sec;
+          list.appendChild(secEl);
+
+          sec.items.forEach(it => {
+            const item = document.createElement('div');
+            item.className = 'cp-item';
+            item.innerHTML = `
+            <div class="cp-item-top">
+              <div class="cp-color-wrap">
+                <div class="cp-swatch-preview" id="cprev-${it.id}" style="background:#${state[it.id]}"></div>
+                <input type="color" class="cp-native" id="cpnat-${it.id}" value="#${state[it.id]}">
+              </div>
+              <div class="cp-meta">
+                <div class="cp-label">${it.label}</div>
+                <div class="cp-desc">${it.desc}</div>
+              </div>
+            </div>
+            <div class="cp-hex-row">
+              <span class="cp-hash">#</span>
+              <input class="cp-hex-input" id="cphin-${it.id}" type="text" maxlength="6" spellcheck="false"
+                     value="${state[it.id].toUpperCase()}" placeholder="RRGGBB">
+            </div>
+            <div class="cp-swatches" id="cpswatches-${it.id}"></div>
+          `;
+            list.appendChild(item);
+
+            // wire native picker — fires on every mouse move inside the color wheel
+            item.querySelector('#cpnat-' + it.id).addEventListener('input', function () {
+              setColor(it.id, this.value);
+            });
+
+            // wire hex text input
+            item.querySelector('#cphin-' + it.id).addEventListener('input', function () {
+              setColor(it.id, this.value);
+            });
+
+            // build preset dots
+            const sw = item.querySelector('#cpswatches-' + it.id);
+            PRESETS.forEach(p => {
+              const dot = document.createElement('div');
+              dot.className = 'cp-preset';
+              dot.style.background = '#' + p;
+              dot.title = '#' + p.toUpperCase();
+              dot.addEventListener('click', () => setColor(it.id, p));
+              sw.appendChild(dot);
+            });
+          });
+        });
+      }
+
+      /* ── panel toggle ── */
+      let open = false;
+      function togglePanel() {
+        open = !open;
+        document.getElementById('cp-panel').classList.toggle('hidden', !open);
+        document.getElementById('cp-fab').classList.toggle('active', open);
+      }
+      document.getElementById('cp-fab').addEventListener('click', togglePanel);
+      document.addEventListener('keydown', e => { if (e.key === 'p' || e.key === 'P') togglePanel(); });
+
+      /* ── randomize ── */
+      function cpRandomize() {
+        const h0 = Math.floor(Math.random() * 360);
+        const hues = [h0, (h0 + 25) % 360, (h0 + 55) % 360, (h0 + 180) % 360, (h0 + 200) % 360, (h0 + 215) % 360, (h0 + 8) % 360, (h0 + 320) % 360, (h0 + 140) % 360];
+        const all = DEFS.flatMap(s => s.items);
+        all.forEach((it, i) => {
+          const hex = hslToHex(hues[i % hues.length], 35 + Math.random() * 45, 7 + Math.random() * 30);
+          setColor(it.id, hex);
+        });
+        buildList();
+      }
+      window.cpRandomize = cpRandomize;
+
+      /* ── reset ── */
+      function cpReset() {
+        if (!confirm('Reset all colors to defaults?')) return;
+        DEFS.forEach(s => s.items.forEach(it => setColor(it.id, it.def)));
+        buildList();
+      }
+      window.cpReset = cpReset;
+
+      /* ── export ── */
+      function cpExport() {
+        const s = state;
+        const txt = [
+          '/* ─── Ripple Activation — colour patch ───',
+          '   Find & replace in ripple_activation 2.html */',
+          '',
+          '/* 1. <style> background (line ~16): */',
+          `  background: #${s.bg};`,
+          '',
+          '/* 2. waterUniforms (~line 168): */',
+          `  uColorDeep:    { value: new THREE.Color(0x${s.wDeep}) },`,
+          `  uColorShallow: { value: new THREE.Color(0x${s.wShallow}) },`,
+          `  uGlow:         { value: new THREE.Color(0x${s.wGlow}) },`,
+          '',
+          '/* 3. Rim tubes (~line 150-151): */',
+          `  rimGroup.add(makeRimTube(0.014, 0x${s.rimCol}, 0.9));`,
+          `  rimGroup.add(makeRimTube(0.045, 0x${s.rimCol}, 0.1));`,
+          '',
+          '/* 4. Reveal glow (~line 61): */',
+          `  const REVEAL_COLOR = 0x${s.revGlow};`,
+          '',
+          '/* 5. Hemisphere + Moon (~line 123-125): */',
+          `  const hemi = new THREE.HemisphereLight(0x${s.hemiSky}, 0x${s.hemiGnd}, 0.6);`,
+          `  const moon = new THREE.DirectionalLight(0x${s.moonCol}, 1.15);`,
+        ].join('\n');
+
+        navigator.clipboard.writeText(txt).then(() => {
+          const btn = document.getElementById('cp-export-btn');
+          btn.textContent = '✓ Copied!';
+          btn.classList.add('ok');
+          setTimeout(() => { btn.textContent = '⬇ Export'; btn.classList.remove('ok'); }, 2400);
+        });
+      }
+      window.cpExport = cpExport;
+
+      function hslToHex(h, s, l) {
+        s /= 100; l /= 100;
+        const k = n => (n + h / 30) % 12;
+        const a = s * Math.min(l, 1 - l);
+        const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+        return [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+      }
+
+      /* ── init ── */
+      load();
+      buildList();
+      // Delay a tick so Three.js scene is fully initialized before we apply saved colors
+      setTimeout(() => {
+        DEFS.forEach(s => s.items.forEach(it => applyToScene(it.id, state[it.id])));
+      }, 400);
+
+    })();
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Configurator — Ripple Activation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#07090d;--surface:#0e1117;--surface2:#151922;--surface3:#1c2230;
+    --border:rgba(255,255,255,0.07);--border-active:rgba(255,255,255,0.18);
+    --accent:#38bdf8;--accent2:#818cf8;--text:#e2e8f0;--text-muted:#64748b;
+    --text-dim:#94a3b8;--success:#34d399;--radius:14px;--radius-sm:8px;
+  }
+  html,body{width:100%;height:100%;overflow:hidden;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text)}
+  .layout{display:grid;grid-template-columns:380px 1fr;height:100vh;overflow:hidden}
+  .sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+  .sidebar-header{padding:28px 24px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .brand-icon{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#38bdf8,#818cf8);display:flex;align-items:center;justify-content:center;font-size:15px}
+  .brand-title{font-size:15px;font-weight:700;letter-spacing:.02em;color:var(--text)}
+  .brand-sub{font-size:11px;color:var(--text-muted);font-weight:400;letter-spacing:.04em;text-transform:uppercase;margin-left:42px}
+  .sidebar-scroll{flex:1;overflow-y:auto;padding:20px 16px;scrollbar-width:thin;scrollbar-color:var(--surface3) transparent}
+  .sidebar-scroll::-webkit-scrollbar{width:4px}
+  .sidebar-scroll::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:2px}
+  .section{margin-bottom:6px}
+  .section-header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:var(--radius-sm);cursor:pointer;user-select:none;transition:background .15s;margin-bottom:2px}
+  .section-header:hover{background:var(--surface2)}
+  .section-icon{font-size:14px;width:22px;text-align:center}
+  .section-label{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);flex:1}
+  .section-chevron{font-size:10px;color:var(--text-muted);transition:transform .2s}
+  .section.collapsed .section-chevron{transform:rotate(-90deg)}
+  .section.collapsed .section-body{display:none}
+  .section-body{display:flex;flex-direction:column;gap:3px;padding:0 4px 8px}
+  .color-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid transparent;cursor:pointer;transition:all .15s;background:transparent}
+  .color-row:hover{background:var(--surface2);border-color:var(--border)}
+  .color-row.active{background:var(--surface3);border-color:var(--border-active)}
+  .color-swatch{width:28px;height:28px;border-radius:7px;flex-shrink:0;border:1.5px solid rgba(255,255,255,0.12);transition:transform .15s,box-shadow .15s;cursor:pointer;position:relative;overflow:hidden}
+  .color-swatch::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.15) 0%,transparent 60%)}
+  .color-row:hover .color-swatch,.color-row.active .color-swatch{transform:scale(1.08);box-shadow:0 0 0 2px var(--accent)}
+  .color-info{flex:1;min-width:0}
+  .color-name{font-size:13px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .color-desc{font-size:10.5px;color:var(--text-muted);margin-top:1px}
+  .color-hex{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-dim);background:var(--surface);padding:3px 7px;border-radius:5px;border:1px solid var(--border);cursor:pointer;transition:all .15s;user-select:all;letter-spacing:.04em}
+  .color-row:hover .color-hex{border-color:var(--border-active);color:var(--text)}
+  .picker-panel{position:fixed;z-index:999;background:var(--surface2);border:1px solid var(--border-active);border-radius:var(--radius);padding:20px;width:280px;box-shadow:0 20px 60px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04);display:none}
+  .picker-panel.open{display:block;animation:fadeIn .15s ease}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+  .picker-title{font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:14px}
+  .picker-preview{width:100%;height:80px;border-radius:10px;border:1px solid rgba(255,255,255,.1);margin-bottom:14px;position:relative;overflow:hidden;transition:background .1s}
+  .picker-preview-shine{position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.12) 0%,transparent 55%);pointer-events:none}
+  .native-picker-wrap{position:relative;margin-bottom:12px}
+  .native-picker-wrap input[type=color]{width:100%;height:44px;border:1px solid var(--border-active);border-radius:var(--radius-sm);background:var(--surface3);cursor:pointer;padding:4px}
+  .hex-input-row{display:flex;gap:8px;margin-bottom:14px;align-items:center}
+  .hex-label{font-size:11px;font-weight:600;color:var(--text-muted);font-family:'JetBrains Mono',monospace;flex-shrink:0}
+  .hex-input{flex:1;background:var(--surface3);border:1px solid var(--border-active);border-radius:var(--radius-sm);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:13px;padding:8px 10px;outline:none;transition:border-color .15s;text-transform:uppercase;letter-spacing:.06em}
+  .hex-input:focus{border-color:var(--accent)}
+  .preset-label{font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;font-weight:600}
+  .presets-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin-bottom:14px}
+  .preset-dot{height:22px;border-radius:5px;border:1.5px solid rgba(255,255,255,.1);cursor:pointer;transition:transform .1s,box-shadow .1s}
+  .preset-dot:hover{transform:scale(1.15);box-shadow:0 0 0 2px var(--accent);border-color:transparent}
+  .picker-actions{display:flex;gap:8px}
+  .btn{flex:1;padding:9px 12px;border-radius:var(--radius-sm);border:none;cursor:pointer;font-size:12px;font-weight:600;font-family:'Inter',sans-serif;transition:all .15s;letter-spacing:.02em}
+  .btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+  .btn-primary:hover{opacity:.9;transform:translateY(-1px)}
+  .btn-ghost{background:var(--surface3);color:var(--text-muted);border:1px solid var(--border)}
+  .btn-ghost:hover{background:var(--surface);color:var(--text)}
+  .preview-pane{display:flex;flex-direction:column;overflow:hidden;position:relative}
+  .preview-header{padding:20px 28px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--surface)}
+  .preview-title{font-size:14px;font-weight:600;color:var(--text)}
+  .preview-actions{display:flex;gap:8px}
+  .action-btn{display:flex;align-items:center;gap:7px;padding:8px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);color:var(--text-dim);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;font-family:'Inter',sans-serif}
+  .action-btn:hover{background:var(--surface3);border-color:var(--border-active);color:var(--text)}
+  .action-btn.primary{background:linear-gradient(135deg,rgba(56,189,248,.15),rgba(129,140,248,.15));border-color:rgba(56,189,248,.3);color:var(--accent)}
+  .action-btn.primary:hover{background:linear-gradient(135deg,rgba(56,189,248,.25),rgba(129,140,248,.25));box-shadow:0 0 20px rgba(56,189,248,.15)}
+  .action-btn.success{background:rgba(52,211,153,.15);border-color:rgba(52,211,153,.3);color:var(--success)}
+  .preview-body{flex:1;overflow-y:auto;padding:28px;display:flex;flex-direction:column;gap:24px}
+  .preview-body::-webkit-scrollbar{width:5px}
+  .preview-body::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:3px}
+  .palette-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+  .palette-card{border-radius:var(--radius);overflow:hidden;border:1px solid var(--border);transition:transform .2s,box-shadow .2s;cursor:pointer}
+  .palette-card:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  .palette-swatch{height:90px;position:relative}
+  .palette-swatch::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,rgba(255,255,255,.08) 0%,transparent 60%)}
+  .palette-info{padding:10px 12px;background:var(--surface2)}
+  .palette-name{font-size:12px;font-weight:600;color:var(--text);margin-bottom:2px}
+  .palette-hex-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-muted);text-transform:uppercase}
+  .scene-preview-wrap{border-radius:var(--radius);border:1px solid var(--border);overflow:hidden;position:relative;aspect-ratio:16/6;min-height:180px}
+  .scene-canvas{width:100%;height:100%;display:block}
+  .scene-label{position:absolute;top:14px;left:16px;font-size:11px;font-weight:600;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.08em;pointer-events:none}
+  .export-section-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:14px;display:flex;align-items:center;gap:8px}
+  .export-tabs{display:flex;gap:4px;margin-bottom:14px;background:var(--surface2);padding:4px;border-radius:var(--radius-sm)}
+  .export-tab{flex:1;padding:7px 10px;border-radius:6px;border:none;background:transparent;color:var(--text-muted);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;font-family:'Inter',sans-serif}
+  .export-tab.active{background:var(--surface3);color:var(--text)}
+  .export-code{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--text-dim);white-space:pre;overflow-x:auto;line-height:1.7;scrollbar-width:thin;scrollbar-color:var(--surface3) transparent;max-height:320px;overflow-y:auto}
+  .export-code::-webkit-scrollbar{width:4px;height:4px}
+  .export-code::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:2px}
+  .code-key{color:#818cf8}.code-str{color:#34d399}.code-num{color:#fb923c}.code-comment{color:#475569}.code-var{color:#38bdf8}.code-val{color:#fbbf24}
+  .export-copy-row{display:flex;justify-content:flex-end;margin-top:10px}
+  .reset-strip{padding:14px 16px;border-top:1px solid var(--border);display:flex;gap:8px;flex-shrink:0}
+  .reset-btn{flex:1;padding:9px;border-radius:var(--radius-sm);border:1px solid var(--border);background:transparent;color:var(--text-muted);font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;font-family:'Inter',sans-serif}
+  .reset-btn:hover{background:var(--surface2);color:var(--text);border-color:var(--border-active)}
+  .reset-btn.danger:hover{background:rgba(239,68,68,.12);color:#ef4444;border-color:rgba(239,68,68,.3)}
+  .toast{position:fixed;bottom:28px;right:28px;background:var(--surface3);border:1px solid rgba(52,211,153,.3);color:var(--success);padding:12px 20px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;display:flex;align-items:center;gap:8px;z-index:9999;box-shadow:0 8px 30px rgba(0,0,0,.4);opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s;pointer-events:none}
+  .toast.show{opacity:1;transform:translateY(0)}
+  #pickerBackdrop{position:fixed;inset:0;z-index:998;display:none}
+  #pickerBackdrop.open{display:block}
+</style>
+</head>
+<body>
+<div class="layout">
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <div class="brand-icon">🎨</div>
+        <div class="brand-title">Color Configurator</div>
+      </div>
+      <div class="brand-sub">Ripple Activation Scene</div>
+    </div>
+    <div class="sidebar-scroll" id="colorList"></div>
+    <div class="reset-strip">
+      <button class="reset-btn" onclick="randomizePalette()">🎲 Randomize</button>
+      <button class="reset-btn danger" onclick="resetAll()">↺ Reset All</button>
+    </div>
+  </div>
+
+  <div class="preview-pane">
+    <div class="preview-header">
+      <div class="preview-title">Live Preview &amp; Export</div>
+      <div class="preview-actions">
+        <button class="action-btn primary" id="exportBtn" onclick="exportColors()">⬇ Export JSON</button>
+      </div>
+    </div>
+    <div class="preview-body">
+      <div>
+        <div class="export-section-title">🎨 Color Palette</div>
+        <div class="palette-grid" id="paletteGrid"></div>
+      </div>
+      <div>
+        <div class="export-section-title">🌊 Scene Preview</div>
+        <div class="scene-preview-wrap">
+          <canvas class="scene-canvas" id="sceneCanvas"></canvas>
+          <div class="scene-label">Water Surface Preview</div>
+        </div>
+      </div>
+      <div>
+        <div class="export-section-title">📋 Export Code</div>
+        <div class="export-tabs">
+          <button class="export-tab active" onclick="setTab('patch',this)">Patch</button>
+          <button class="export-tab" onclick="setTab('json',this)">JSON</button>
+          <button class="export-tab" onclick="setTab('css',this)">CSS Vars</button>
+          <button class="export-tab" onclick="setTab('js',this)">JS Constants</button>
+        </div>
+        <pre class="export-code" id="exportCode"></pre>
+        <div class="export-copy-row">
+          <button class="action-btn primary" onclick="copyCode()">📋 Copy to Clipboard</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="pickerBackdrop" onclick="closePicker()"></div>
+<div class="picker-panel" id="pickerPanel">
+  <div class="picker-title" id="pickerTitle">Edit Color</div>
+  <div class="picker-preview" id="pickerPreview"><div class="picker-preview-shine"></div></div>
+  <div class="native-picker-wrap">
+    <input type="color" id="nativePicker" oninput="onNativePick(this.value)">
+  </div>
+  <div class="hex-input-row">
+    <span class="hex-label">#</span>
+    <input class="hex-input" type="text" id="hexInput" maxlength="6" placeholder="RRGGBB"
+           oninput="onHexInput(this.value)" onkeydown="if(event.key==='Enter')closePicker()">
+  </div>
+  <div class="preset-label">Presets</div>
+  <div class="presets-grid" id="presetsGrid"></div>
+  <div class="picker-actions">
+    <button class="btn btn-ghost" onclick="closePicker()">Cancel</button>
+    <button class="btn btn-primary" onclick="closePicker()">Apply</button>
+  </div>
+</div>
+
+<div class="toast" id="toast">✓ <span id="toastMsg">Done!</span></div>
+
+<script>
+const DEFAULTS=[
+  {section:"Scene Background",icon:"🌌",entries:[
+    {id:"bgColor",name:"Background",desc:"Page & canvas background",hex:"020507"},
+  ]},
+  {section:"Water Surface",icon:"🌊",entries:[
+    {id:"waterDeep",name:"Water Deep",desc:"Deep pool base color",hex:"0a2530"},
+    {id:"waterShallow",name:"Water Shallow",desc:"Crest / shallow highlight",hex:"1f7f96"},
+    {id:"waterGlow",name:"Water Glow",desc:"Fresnel & ripple glow",hex:"8fe3f0"},
+  ]},
+  {section:"Basin Rim",icon:"🔲",entries:[
+    {id:"rimColor",name:"Rim / Accent",desc:"Metallic rim tube & point light",hex:"d9b878"},
+  ]},
+  {section:"Reveal Text",icon:"✨",entries:[
+    {id:"revealGlow",name:"Text Glow",desc:"Shimmer color of revealed text",hex:"9fe9f5"},
+  ]},
+  {section:"Lighting",icon:"💡",entries:[
+    {id:"hemisphereSky",name:"Hemisphere Sky",desc:"Ambient sky hemisphere tint",hex:"2c5866"},
+    {id:"hemisphereGnd",name:"Hemisphere Ground",desc:"Ambient ground hemisphere tint",hex:"040a0d"},
+    {id:"moonLight",name:"Moon Directional",desc:"Main directional moon light",hex:"bfe9ef"},
+  ]},
+];
+
+const PRESETS=[
+  "020507","0a2530","1f7f96","8fe3f0","9fe9f5","d9b878","2c5866","bfe9ef",
+  "ffffff","e0f2fe","7dd3fc","38bdf8","0ea5e9","0369a1","082f49","001f36",
+  "fef9c3","fde68a","fbbf24","f59e0b","d97706","92400e","ff6b6b","ff8e53",
+  "c084fc","a78bfa","818cf8","6366f1","4f46e5","3730a3","d9f99d","86efac",
+];
+
+let colors={},activeId=null,activeTab='patch';
+
+function init(){
+  const saved=localStorage.getItem('rippleColors');
+  const savedObj=saved?JSON.parse(saved):{};
+  DEFAULTS.forEach(s=>s.entries.forEach(e=>{colors[e.id]=savedObj[e.id]||e.hex;}));
+  buildSidebar();buildPaletteGrid();buildPresets();renderExport();renderScenePreview();
+}
+
+function buildSidebar(){
+  const list=document.getElementById('colorList');list.innerHTML='';
+  DEFAULTS.forEach((sec,si)=>{
+    const section=document.createElement('div');section.className='section';
+    section.innerHTML=`<div class="section-header" onclick="toggleSection(this)"><span class="section-icon">${sec.icon}</span><span class="section-label">${sec.section}</span><span class="section-chevron">▼</span></div><div class="section-body" id="sec-${si}"></div>`;
+    list.appendChild(section);
+    const body=section.querySelector('.section-body');
+    sec.entries.forEach(e=>{
+      const row=document.createElement('div');row.className='color-row';row.id='row-'+e.id;
+      row.onclick=()=>openPicker(e.id,e.name,row);
+      row.innerHTML=`<div class="color-swatch" id="swatch-${e.id}" style="background:#${colors[e.id]}"></div><div class="color-info"><div class="color-name">${e.name}</div><div class="color-desc">${e.desc}</div></div><div class="color-hex" id="hex-${e.id}">#${colors[e.id].toUpperCase()}</div>`;
+      body.appendChild(row);
+    });
+  });
+}
+
+function toggleSection(h){h.parentElement.classList.toggle('collapsed')}
+
+function buildPaletteGrid(){
+  const grid=document.getElementById('paletteGrid');grid.innerHTML='';
+  DEFAULTS.forEach(s=>s.entries.forEach(e=>{
+    const card=document.createElement('div');card.className='palette-card';card.id='pcard-'+e.id;
+    card.innerHTML=`<div class="palette-swatch" id="pswatch-${e.id}" style="background:#${colors[e.id]}"></div><div class="palette-info"><div class="palette-name">${e.name}</div><div class="palette-hex-val" id="phex-${e.id}">#${colors[e.id].toUpperCase()}</div></div>`;
+    card.onclick=()=>openPicker(e.id,e.name,document.getElementById('row-'+e.id));
+    grid.appendChild(card);
+  }));
+}
+
+function buildPresets(){
+  const grid=document.getElementById('presetsGrid');grid.innerHTML='';
+  PRESETS.forEach(hex=>{
+    const dot=document.createElement('div');dot.className='preset-dot';
+    dot.style.background='#'+hex;dot.title='#'+hex.toUpperCase();
+    dot.onclick=()=>applyColor('#'+hex);grid.appendChild(dot);
+  });
+}
+
+function openPicker(id,name,rowEl){
+  activeId=id;
+  document.querySelectorAll('.color-row').forEach(r=>r.classList.remove('active'));
+  if(rowEl)rowEl.classList.add('active');
+  document.getElementById('pickerTitle').textContent=name;
+  document.getElementById('pickerPreview').style.background='#'+colors[id];
+  document.getElementById('nativePicker').value='#'+colors[id];
+  document.getElementById('hexInput').value=colors[id].toUpperCase();
+  const panel=document.getElementById('pickerPanel');
+  panel.classList.add('open');document.getElementById('pickerBackdrop').classList.add('open');
+  if(rowEl){
+    const rect=rowEl.getBoundingClientRect(),pw=280;
+    let left=rect.right+10,top=rect.top;
+    if(left+pw>window.innerWidth-10)left=rect.left-pw-10;
+    if(top+430>window.innerHeight)top=window.innerHeight-440;
+    panel.style.left=Math.max(10,left)+'px';panel.style.top=Math.max(10,top)+'px';
+  }
+}
+
+function closePicker(){
+  document.getElementById('pickerPanel').classList.remove('open');
+  document.getElementById('pickerBackdrop').classList.remove('open');
+  document.querySelectorAll('.color-row').forEach(r=>r.classList.remove('active'));
+  activeId=null;
+}
+
+function applyColor(hexStr){
+  if(!activeId)return;
+  const clean=hexStr.replace('#','');
+  if(!/^[0-9a-fA-F]{6}$/.test(clean))return;
+  colors[activeId]=clean.toLowerCase();
+  const t='#'+clean;
+  document.getElementById('pickerPreview').style.background=t;
+  document.getElementById('nativePicker').value=t;
+  document.getElementById('hexInput').value=clean.toUpperCase();
+  const sw=document.getElementById('swatch-'+activeId);if(sw)sw.style.background=t;
+  const hx=document.getElementById('hex-'+activeId);if(hx)hx.textContent='#'+clean.toUpperCase();
+  const psw=document.getElementById('pswatch-'+activeId);if(psw)psw.style.background=t;
+  const phx=document.getElementById('phex-'+activeId);if(phx)phx.textContent='#'+clean.toUpperCase();
+  localStorage.setItem('rippleColors',JSON.stringify(colors));
+  renderExport();renderScenePreview();
+}
+
+function onNativePick(v){applyColor(v);}
+function onHexInput(v){const c=v.replace(/[^0-9a-fA-F]/g,'');if(c.length===6)applyColor('#'+c);}
+
+function resetAll(){
+  if(!confirm('Reset all colors to defaults?'))return;
+  DEFAULTS.forEach(s=>s.entries.forEach(e=>{colors[e.id]=e.hex;}));
+  localStorage.setItem('rippleColors',JSON.stringify(colors));
+  buildSidebar();buildPaletteGrid();renderExport();renderScenePreview();
+  showToast('Reset to defaults');
+}
+
+function randomizePalette(){
+  const h0=Math.floor(Math.random()*360);
+  const hues=[h0,(h0+30)%360,(h0+60)%360,(h0+180)%360,(h0+200)%360,(h0+220)%360,(h0+10)%360];
+  const entries=DEFAULTS.flatMap(s=>s.entries);
+  entries.forEach((e,i)=>{colors[e.id]=hslToHex(hues[i%hues.length],40+Math.random()*40,8+Math.random()*35);});
+  localStorage.setItem('rippleColors',JSON.stringify(colors));
+  buildSidebar();buildPaletteGrid();renderExport();renderScenePreview();
+  showToast('New random palette applied!');
+}
+
+function hslToHex(h,s,l){
+  s/=100;l/=100;
+  const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));
+  return[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('');
+}
+
+function setTab(tab,el){
+  activeTab=tab;
+  document.querySelectorAll('.export-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');renderExport();
+}
+
+function c(id){return(colors[id]||'000000').toUpperCase();}
+
+function renderExport(){
+  const el=document.getElementById('exportCode');
+  if(activeTab==='json')el.innerHTML=buildJSON();
+  else if(activeTab==='css')el.innerHTML=buildCSS();
+  else if(activeTab==='js')el.innerHTML=buildJS();
+  else el.innerHTML=buildPatch();
+}
+
+function buildPatch(){return[
+  `<span class="code-comment">/* ─── Find & replace these lines in ripple_activation 2.html ─── */</span>`,``,
+  `<span class="code-comment">/* 1. &lt;style&gt; background (line 8): */</span>`,
+  `  background:<span class="code-val">#${c('bgColor')}</span>;`,``,
+  `<span class="code-comment">/* 2. waterUniforms (around line 160): */</span>`,
+  `  uColorDeep:   { value: new THREE.Color(<span class="code-str">0x${c('waterDeep')}</span>) },`,
+  `  uColorShallow:{ value: new THREE.Color(<span class="code-str">0x${c('waterShallow')}</span>) },`,
+  `  uGlow:        { value: new THREE.Color(<span class="code-str">0x${c('waterGlow')}</span>) },`,``,
+  `<span class="code-comment">/* 3. Basin rim (line ~137): */</span>`,
+  `  rimGroup.add(makeRimTube(0.014, <span class="code-str">0x${c('rimColor')}</span>, 0.9));`,
+  `  rimGroup.add(makeRimTube(0.045, <span class="code-str">0x${c('rimColor')}</span>, 0.1));`,``,
+  `<span class="code-comment">/* 4. Reveal text glow (line ~48): */</span>`,
+  `  const REVEAL_COLOR = <span class="code-str">0x${c('revealGlow')}</span>;`,``,
+  `<span class="code-comment">/* 5. Hemisphere & moon lights (line ~111-112): */</span>`,
+  `  scene.add(new THREE.HemisphereLight(<span class="code-str">0x${c('hemisphereSky')}</span>, <span class="code-str">0x${c('hemisphereGnd')}</span>, 0.6));`,
+  `  const moon = new THREE.DirectionalLight(<span class="code-str">0x${c('moonLight')}</span>, 1.15);`,
+].join('\n');}
+
+function buildJSON(){
+  const obj={meta:{exportedAt:new Date().toISOString(),app:'ripple_activation'},colors:{}};
+  DEFAULTS.forEach(s=>s.entries.forEach(e=>{obj.colors[e.id]={name:e.name,section:s.section,hex:'#'+c(e.id),three:'0x'+c(e.id)};}));
+  const lines=[`<span class="code-comment">// ripple_activation — color palette export</span>`];
+  const j=JSON.stringify(obj,null,2).split('\n');
+  j.forEach(line=>{
+    line=line.replace(/("(?:hex|three)": ")(#[0-9A-Fa-f]{6}|0x[0-9A-Fa-f]{6})(")/g,`$1<span class="code-val">$2</span>$3`);
+    line=line.replace(/("(?:name|section)": ")([^"]+)(")/g,`$1<span class="code-str">$2</span>$3`);
+    line=line.replace(/^(\s+"[a-zA-Z]+")(: )/g,`<span class="code-key">$1</span>$2`);
+    lines.push(line);
+  });
+  return lines.join('\n');
+}
+
+function buildCSS(){
+  const lines=[`<span class="code-comment">/* Ripple Activation — CSS Custom Properties */</span>`,`<span class="code-var">:root</span> <span class="code-key">{</span>`];
+  DEFAULTS.forEach(s=>{
+    lines.push(`  <span class="code-comment">/* ${s.section} */</span>`);
+    s.entries.forEach(e=>{
+      const vn='--'+e.id.replace(/([A-Z])/g,'-$1').toLowerCase();
+      lines.push(`  <span class="code-str">${vn}</span>: <span class="code-val">#${c(e.id)}</span>;`);
+    });
+  });
+  lines.push(`<span class="code-key">}</span>`);return lines.join('\n');
+}
+
+function buildJS(){
+  return[
+    `<span class="code-comment">// ── Ripple Activation color constants ──</span>`,``,
+    `<span class="code-comment">// CSS background</span>`,
+    `document.body.style.background = <span class="code-str">"#${c('bgColor')}"</span>;`,``,
+    `<span class="code-comment">// Water shader</span>`,
+    `waterUniforms.uColorDeep.value    = new THREE.Color(<span class="code-str">0x${c('waterDeep')}</span>);`,
+    `waterUniforms.uColorShallow.value = new THREE.Color(<span class="code-str">0x${c('waterShallow')}</span>);`,
+    `waterUniforms.uGlow.value         = new THREE.Color(<span class="code-str">0x${c('waterGlow')}</span>);`,``,
+    `<span class="code-comment">// Rim color</span>`,
+    `const RIM_COLOR = <span class="code-str">0x${c('rimColor')}</span>;`,``,
+    `<span class="code-comment">// Reveal text glow</span>`,
+    `const REVEAL_COLOR = <span class="code-str">0x${c('revealGlow')}</span>;`,``,
+    `<span class="code-comment">// Lighting</span>`,
+    `const HEMI_SKY  = <span class="code-str">0x${c('hemisphereSky')}</span>;`,
+    `const HEMI_GND  = <span class="code-str">0x${c('hemisphereGnd')}</span>;`,
+    `const MOON_COLOR= <span class="code-str">0x${c('moonLight')}</span>;`,
+  ].join('\n');
+}
+
+function exportColors(){
+  const obj={meta:{exportedAt:new Date().toISOString(),app:'ripple_activation'},colors:{}};
+  DEFAULTS.forEach(s=>s.entries.forEach(e=>{obj.colors[e.id]={name:e.name,section:s.section,hex:'#'+c(e.id),three:'0x'+c(e.id)};}));
+  const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download='ripple_colors.json';a.click();URL.revokeObjectURL(url);
+  const btn=document.getElementById('exportBtn');
+  btn.classList.add('success');btn.textContent='✓ Exported!';
+  setTimeout(()=>{btn.classList.remove('success');btn.textContent='⬇ Export JSON';},2200);
+  showToast('ripple_colors.json downloaded');
+}
+
+function copyCode(){
+  const el=document.getElementById('exportCode');
+  navigator.clipboard.writeText(el.innerText).then(()=>showToast('Copied to clipboard!'));
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');document.getElementById('toastMsg').textContent=msg;
+  t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);
+}
+
+function renderScenePreview(){
+  const canvas=document.getElementById('sceneCanvas');
+  const ctx=canvas.getContext('2d');
+  canvas.width=canvas.offsetWidth*window.devicePixelRatio;
+  canvas.height=canvas.offsetHeight*window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio,window.devicePixelRatio);
+  const W=canvas.offsetWidth,H=canvas.offsetHeight;
+
+  ctx.fillStyle='#'+colors.bgColor;ctx.fillRect(0,0,W,H);
+
+  const wg=ctx.createLinearGradient(0,H*.18,0,H);
+  wg.addColorStop(0,'#'+colors.waterShallow);
+  wg.addColorStop(.55,'#'+colors.waterDeep);
+  wg.addColorStop(1,'#'+colors.bgColor);
+  ctx.fillStyle=wg;ctx.fillRect(0,H*.22,W,H*.78);
+
+  ctx.save();ctx.globalAlpha=.3;
+  for(let i=0;i<5;i++){
+    ctx.beginPath();
+    ctx.ellipse(W*.5+Math.sin(i*.7)*40,H*.62+i*8,28+i*18,(28+i*18)*.28,0,0,Math.PI*2);
+    ctx.strokeStyle='#'+colors.waterGlow;ctx.lineWidth=1.2;ctx.stroke();
+  }
+  ctx.restore();
+
+  const rg=ctx.createLinearGradient(0,H*.21,0,H*.27);
+  rg.addColorStop(0,'#'+colors.rimColor);rg.addColorStop(1,'transparent');
+  ctx.save();ctx.globalAlpha=.9;ctx.fillStyle=rg;ctx.fillRect(0,H*.215,W,4);ctx.restore();
+
+  const ox=W*.5,oy=H*.39;
+  const og=ctx.createRadialGradient(ox,oy,2,ox,oy,42);
+  og.addColorStop(0,'#f2f7f6');og.addColorStop(.6,'rgba(200,230,235,.75)');og.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.save();ctx.globalAlpha=.9;ctx.fillStyle=og;
+  ctx.beginPath();ctx.ellipse(ox,oy,40,28,0,0,Math.PI*2);ctx.fill();ctx.restore();
+
+  const hg=ctx.createRadialGradient(ox,oy,8,ox,oy,85);
+  hg.addColorStop(0,'#'+colors.waterGlow);hg.addColorStop(1,'transparent');
+  ctx.save();ctx.globalAlpha=.22;ctx.fillStyle=hg;
+  ctx.beginPath();ctx.ellipse(ox,oy,85,54,0,0,Math.PI*2);ctx.fill();ctx.restore();
+
+  ctx.save();ctx.globalAlpha=.6;ctx.fillStyle='#'+colors.revealGlow;
+  ctx.font=`600 ${Math.round(H*.075)}px Inter,sans-serif`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('FOLLOW FOR PLUMP, HYDRATED SKIN',W*.5,H*.74);ctx.restore();
+
+  const mr=ctx.createLinearGradient(W*.15,0,W*.55,H*.45);
+  mr.addColorStop(0,'#'+colors.moonLight);mr.addColorStop(1,'transparent');
+  ctx.save();ctx.globalAlpha=.08;ctx.fillStyle=mr;ctx.fillRect(0,0,W,H);ctx.restore();
+}
+
+init();
+window.addEventListener('resize',renderScenePreview);
+</script>
+</body>
+</html>
