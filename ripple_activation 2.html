@@ -343,10 +343,46 @@
       color: #ef4444;
       border-color: rgba(239, 68, 68, .3);
     }
+    #sim-btn {
+      position: fixed;
+      bottom: 22px;
+      left: 22px;
+      z-index: 2000;
+      padding: 12px 24px;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #sim-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+    #sim-btn:active {
+      transform: scale(0.95);
+    }
+    #sim-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+    }
   </style>
 </head>
 
 <body>
+  <button id="sim-btn">
+    <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+    Simulate Flow
+  </button>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script>
@@ -354,21 +390,14 @@
       "use strict";
 
       /* =====================================================================
-         REPLACING THE 3D OBJECT
+         REPLACING THE OBJECT IMAGE
          ---------------------------------------------------------------------
-         1. Put your .glb file next to this HTML file (or anywhere on your
-            server) and set MODEL_URL to its path, e.g. "./mascot.glb".
-         2. Adjust MODEL_SCALE / MODEL_Y_OFFSET / MODEL_ROTATE_Y so it sits
-            centered and right-side-up on the water. Until a model loads
-            successfully, a placeholder shape is shown so you always see
-            something on screen.
+         1. Put your .png file next to this HTML file and set IMAGE_URL to its path.
+         2. Adjust IMAGE_SCALE / IMAGE_Y_OFFSET so it sits properly on the water.
       ===================================================================== */
-      const MODEL_URL = "./tub.glb"; // <-- point this at your .glb
-      const MODEL_SCALE = 1.0;
-      const MODEL_Y_OFFSET = 0.0;
-      const MODEL_ROTATE_Y = 0.0;
-      const ROLL_RADIUS = null;
-      const ROLL_SIGN = -1;
+      const IMAGE_URL = "./object.png"; // <-- point this at your .png
+      const IMAGE_SCALE = 1.5;
+      const IMAGE_Y_OFFSET = 0.4;
 
       /* =====================================================================
          REVEAL TEXT
@@ -376,7 +405,7 @@
       const REVEAL_LINES = ["FOLLOW FOR PLUMP, HYDRATED SKIN"];
       const REVEAL_COLOR = 0x4BA9D5;
       const REVEAL_FEATHER = 0.9;
-      const REVEAL_FONT_SIZE = 80;
+      const REVEAL_FONT_SIZE = 70;
       const REVEAL_VERTICAL_STRETCH = 1.8;
 
       /* =====================================================================
@@ -400,7 +429,8 @@
       // ---------- basin dimensions ----------
       const BASIN_W = 8.4;
       const BASIN_D = 4.2;
-      const BOUND_X = BASIN_W / 2 - 0.5;
+      // Leave more margin so the larger image doesn't hit the physical basin edge
+      const BOUND_X = BASIN_W / 2 - 1.2;
 
       // ---------- camera ----------
       const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
@@ -567,10 +597,18 @@
       function drawRevealText() {
         rctx.setTransform(1, 0, 0, 1, 0, 0);
         rctx.clearRect(0, 0, revealCanvas.width, revealCanvas.height);
-        rctx.textAlign = 'center'; rctx.textBaseline = 'middle'; rctx.fillStyle = '#ffffff';
+
+        // Left align the text so it starts at a fixed position
+        rctx.textAlign = 'left'; rctx.textBaseline = 'middle'; rctx.fillStyle = '#ffffff';
         let fontSize = REVEAL_FONT_SIZE;
         rctx.font = `900 ${fontSize}px "Montserrat", Arial, sans-serif`;
-        const maxWidth = revealCanvas.width * 0.9;
+
+        // The object stops at the left edge. We want the text to sit to the right of it.
+        // Starting at 22% of the canvas width gives more breathing room between the object and the text.
+        const startX = revealCanvas.width * 0.26;
+        // The remaining width for the text is 73% (leaving a 5% margin on the right)
+        const maxWidth = revealCanvas.width * 0.73;
+
         let widest = 0;
         REVEAL_LINES.forEach(line => { widest = Math.max(widest, rctx.measureText(line).width); });
         if (widest > maxWidth) {
@@ -583,7 +621,7 @@
         REVEAL_LINES.forEach((line, i) => {
           const y = startY + i * lineHeight;
           rctx.save();
-          rctx.translate(revealCanvas.width / 2, y);
+          rctx.translate(startX, y);
           rctx.scale(1, REVEAL_VERTICAL_STRETCH);
           rctx.fillText(line, 0, 0);
           rctx.restore();
@@ -658,31 +696,29 @@
       const objLight = new THREE.PointLight(0x8fe3f0, 0.7, 3.5, 2);
       objLight.position.set(0, 0.6, 0); objGroup.add(objLight);
       let objBaseY = 0.38;
-      let rollRadius = ROLL_RADIUS || 0.42;
+      let rollRadius = 0.42;
       const rollPivot = new THREE.Group();
       objGroup.add(rollPivot); rollPivot.add(placeholder); objGroup.remove(placeholder);
 
       try {
-        const loader = new THREE.GLTFLoader();
-        loader.load(MODEL_URL, (gltf) => {
+        const loader = new THREE.TextureLoader();
+        loader.load(IMAGE_URL, (tex) => {
           rollPivot.remove(placeholder);
-          const model = gltf.scene;
-          model.scale.setScalar(MODEL_SCALE);
-          model.rotation.y = MODEL_ROTATE_Y;
-          const box = new THREE.Box3().setFromObject(model);
-          const size = new THREE.Vector3(); box.getSize(size);
-          const center = new THREE.Vector3(); box.getCenter(center);
-          model.position.x -= center.x;
-          model.position.z -= center.z;
-          model.position.y -= box.min.y;
-          objBaseY = MODEL_Y_OFFSET;
-          model.position.y += objBaseY;
-          if (!ROLL_RADIUS) rollRadius = Math.max(0.05, Math.max(size.x, size.z) / 2 * MODEL_SCALE);
-          rollPivot.add(model);
+          tex.encoding = THREE.sRGBEncoding;
+          const aspect = tex.image.width / tex.image.height;
+          const geo = new THREE.PlaneGeometry(IMAGE_SCALE * aspect, IMAGE_SCALE);
+          const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, side: THREE.DoubleSide, toneMapped: false });
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.renderOrder = 999; // Draw absolutely last, on top of ripples
+          mesh.rotation.x = -Math.PI / 2; // Lie flat to face the top-down camera
+
+          objBaseY = IMAGE_Y_OFFSET;
+          mesh.position.y = objBaseY;
+          rollPivot.add(mesh);
         }, undefined, (err) => {
-          console.warn("Could not load MODEL_URL; showing placeholder.", err);
+          console.warn("Could not load IMAGE_URL; showing placeholder.", err);
         });
-      } catch (e) { console.warn("GLTFLoader unavailable; showing placeholder.", e); }
+      } catch (e) { console.warn("TextureLoader unavailable; showing placeholder.", e); }
 
       // ---------- motion ----------
       let targetX = 0, currentX = 0, lastX = 0, lastEmit = -1000;
@@ -700,6 +736,49 @@
         if (e.touches && e.touches[0]) window.setWalkerX(pointerToNormalized(e.touches[0].clientX));
       }, { passive: true });
 
+      // ---------- simulation ----------
+      const simBtn = document.getElementById('sim-btn');
+      let isSimulating = false;
+      simBtn.addEventListener('click', () => {
+        if (isSimulating) return;
+        isSimulating = true;
+        simBtn.style.opacity = '0.5';
+        
+        // Reset reveal state
+        revealMinX = BOUND_X + 1.0;
+        
+        // Move to the right edge instantly
+        window.setWalkerX(1); 
+        currentX = targetX; // Force immediate jump so it doesn't leave a ripple trail
+        
+        // Wait a tiny bit, then animate smoothly to the left edge
+        setTimeout(() => {
+          const duration = 3500; // 3.5 seconds sweep
+          const startX = 1;
+          const endX = -1;
+          const startTime = performance.now();
+          
+          function step(time) {
+            const elapsed = time - startTime;
+            const progress = Math.min(elapsed / duration, 1.0);
+            
+            // Smooth ease in-out
+            const ease = progress < 0.5 ? 4 * progress * progress * progress : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+            
+            const currentNorm = startX + (endX - startX) * ease;
+            window.setWalkerX(currentNorm);
+            
+            if (progress < 1.0) {
+              requestAnimationFrame(step);
+            } else {
+              isSimulating = false;
+              simBtn.style.opacity = '1';
+            }
+          }
+          requestAnimationFrame(step);
+        }, 300);
+      });
+
       // ---------- animation loop ----------
       const clock = new THREE.Clock();
       function animate() {
@@ -712,7 +791,8 @@
         const bob = Math.sin(t * 1.6) * 0.02;
         objGroup.position.x = currentX;
         objGroup.position.y = bob;
-        rollPivot.rotation.y = ROLL_SIGN * currentX / rollRadius;
+        // Roll like a wheel, ensuring it's exactly upright (0 rotation) at the left edge (-BOUND_X)
+        rollPivot.rotation.y = -(currentX + BOUND_X) / rollRadius;
         const speed = Math.abs(vx);
         if (speed > 0.05 && (t - lastEmit) > EMIT_INTERVAL) {
           const amp = THREE.MathUtils.clamp(speed * 0.05, 0.02, 0.16);
